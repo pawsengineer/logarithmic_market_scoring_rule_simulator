@@ -1,0 +1,3 @@
+[workspace]
+members = ["lmsr-core", "lmsr-server"]
+resolver = "3"

@@ -1,0 +1,1365 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>LMSR Prediction Market</title>
+        <style>
+            :root {
+                --bg: #ffffff;
+                --bg-sub: #f9fafb;
+                --border: #e5e7eb;
+                --border-light: #f3f4f6;
+                --text: #111827;
+                --text-secondary: #6b7280;
+                --accent: #0052ff;
+                --green: #10b981;
+                --green-bg: rgba(16, 185, 129, 0.08);
+                --red: #ef4444;
+                --red-bg: rgba(239, 68, 68, 0.08);
+                --yellow: #f59e0b;
+                --yellow-bg: rgba(245, 158, 11, 0.08);
+                --radius: 8px;
+            }
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            body {
+                font-family:
+                    "Inter",
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    "Segoe UI",
+                    system-ui,
+                    sans-serif;
+                background: var(--bg-sub);
+                color: var(--text);
+                min-height: 100vh;
+            }
+
+            /* Header */
+            .header {
+                background: var(--bg);
+                border-bottom: 1px solid var(--border);
+                padding: 1rem 2rem;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .header-left h1 {
+                font-size: 1.125rem;
+                font-weight: 700;
+            }
+            .header-left p {
+                font-size: 0.75rem;
+                color: var(--text-secondary);
+                margin-top: 2px;
+            }
+            .header-right {
+                display: flex;
+                gap: 0.5rem;
+                align-items: center;
+            }
+            .fee-badge {
+                font-size: 0.75rem;
+                font-weight: 600;
+                padding: 0.25rem 0.625rem;
+                border-radius: 999px;
+                background: var(--accent);
+                color: #fff;
+            }
+
+            /* Container */
+            .container {
+                max-width: 1080px;
+                margin: 0 auto;
+                padding: 1.5rem 2rem 3rem;
+            }
+
+            /* Section */
+            .section {
+                background: var(--bg);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                margin-bottom: 1rem;
+            }
+            .section-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.75rem 1rem;
+                border-bottom: 1px solid var(--border);
+            }
+            .section-title {
+                font-size: 0.8rem;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: var(--text-secondary);
+            }
+            .section-body {
+                padding: 1rem;
+            }
+
+            /* Stats grid */
+            .stats-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+                gap: 1px;
+                background: var(--border);
+            }
+            .stat-cell {
+                background: var(--bg);
+                padding: 0.875rem 1rem;
+            }
+            .stat-cell .label {
+                font-size: 0.6875rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: var(--text-secondary);
+                margin-bottom: 4px;
+            }
+            .stat-cell .value {
+                font-size: 1.25rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .stat-cell .value.green {
+                color: var(--green);
+            }
+            .stat-cell .value.red {
+                color: var(--red);
+            }
+            .stat-cell .sub {
+                font-size: 0.6875rem;
+                color: var(--text-secondary);
+                margin-top: 2px;
+            }
+
+            /* Tooltip */
+            .stat-cell {
+                position: relative;
+                cursor: help;
+            }
+            .stat-cell::after {
+                content: attr(data-tooltip);
+                position: absolute;
+                bottom: calc(100% + 6px);
+                left: 50%;
+                transform: translateX(-50%);
+                background: var(--text);
+                color: var(--bg);
+                padding: 0.5rem 0.75rem;
+                border-radius: 6px;
+                font-size: 0.75rem;
+                font-weight: 400;
+                text-transform: none;
+                letter-spacing: normal;
+                line-height: 1.4;
+                white-space: normal;
+                width: max-content;
+                max-width: 240px;
+                z-index: 9999;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.15s ease;
+            }
+            .stat-cell::before {
+                content: "";
+                position: absolute;
+                bottom: calc(100% + 2px);
+                left: 50%;
+                transform: translateX(-50%);
+                border: 4px solid transparent;
+                border-top-color: var(--text);
+                z-index: 9999;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.15s ease;
+            }
+            .stat-cell:hover::after,
+            .stat-cell:hover::before {
+                opacity: 1;
+            }
+
+            /* Probability bar */
+            .prob-bar-wrap {
+                padding: 0 1rem;
+            }
+            .prob-bar {
+                display: flex;
+                height: 28px;
+                border-radius: 6px;
+                overflow: hidden;
+                border: 1px solid var(--border);
+            }
+            .prob-bar .segment {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.7rem;
+                font-weight: 600;
+                color: #fff;
+                transition: width 0.3s ease;
+                min-width: 40px;
+            }
+
+            /* Liquidity slider row */
+            .config-row {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.75rem 1rem;
+                border-top: 1px solid var(--border-light);
+            }
+            .config-row label {
+                font-size: 0.8rem;
+                color: var(--text-secondary);
+                white-space: nowrap;
+                min-width: 80px;
+            }
+            .config-row input[type="range"] {
+                flex: 1;
+                accent-color: var(--accent);
+            }
+            .config-row .val {
+                font-size: 0.875rem;
+                font-weight: 600;
+                min-width: 36px;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .btn-sm {
+                padding: 0.375rem 0.75rem;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                background: var(--bg);
+                color: var(--text);
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: background 0.15s;
+            }
+            .btn-sm:hover {
+                background: var(--bg-sub);
+            }
+
+            /* Outcome table */
+            .outcome-table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            .outcome-table th {
+                text-align: left;
+                font-size: 0.6875rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: var(--text-secondary);
+                padding: 0.625rem 1rem;
+                border-bottom: 1px solid var(--border);
+                background: var(--bg);
+                font-weight: 600;
+            }
+            .outcome-table th.right,
+            .outcome-table td.right {
+                text-align: right;
+            }
+            .outcome-table td {
+                padding: 0.75rem 1rem;
+                border-bottom: 1px solid var(--border-light);
+                font-size: 0.875rem;
+                vertical-align: middle;
+            }
+            .outcome-table tr:last-child td {
+                border-bottom: none;
+            }
+            .outcome-table tr:hover td {
+                background: var(--bg-sub);
+            }
+            .outcome-dot {
+                display: inline-block;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                margin-right: 8px;
+                vertical-align: middle;
+            }
+            .price-val {
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .shares-val {
+                color: var(--text-secondary);
+                font-variant-numeric: tabular-nums;
+            }
+
+            /* Trade form in table */
+            .trade-input {
+                width: 80px;
+                padding: 0.375rem 0.5rem;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                font-size: 0.8rem;
+                font-variant-numeric: tabular-nums;
+                text-align: right;
+                outline: none;
+                background: var(--bg);
+                color: var(--text);
+            }
+            .trade-input:focus {
+                border-color: var(--accent);
+                box-shadow: 0 0 0 2px rgba(0, 82, 255, 0.12);
+            }
+            .btn-trade {
+                padding: 0.375rem 0.625rem;
+                border: none;
+                border-radius: 6px;
+                font-size: 0.75rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: opacity 0.15s;
+            }
+            .btn-trade:hover {
+                opacity: 0.85;
+            }
+            .btn-trade.buy {
+                background: var(--green);
+                color: #fff;
+            }
+            .btn-trade.sell {
+                background: var(--red);
+                color: #fff;
+            }
+            .estimate-line {
+                font-size: 0.7rem;
+                color: var(--text-secondary);
+                margin-top: 4px;
+                min-height: 1em;
+                font-variant-numeric: tabular-nums;
+            }
+
+            /* Portfolio section */
+            .portfolio-table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            .portfolio-table th {
+                text-align: left;
+                font-size: 0.6875rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: var(--text-secondary);
+                padding: 0.625rem 1rem;
+                border-bottom: 1px solid var(--border);
+                font-weight: 600;
+            }
+            .portfolio-table th.right,
+            .portfolio-table td.right {
+                text-align: right;
+            }
+            .portfolio-table td {
+                padding: 0.75rem 1rem;
+                border-bottom: 1px solid var(--border-light);
+                font-size: 0.875rem;
+                font-variant-numeric: tabular-nums;
+            }
+            .portfolio-table tr:last-child td {
+                border-bottom: none;
+            }
+            .portfolio-table tr:hover td {
+                background: var(--bg-sub);
+            }
+            .val-green {
+                color: var(--green);
+                font-weight: 600;
+            }
+            .val-red {
+                color: var(--red);
+                font-weight: 600;
+            }
+
+            /* Trade log */
+            .log-table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            .log-table th {
+                text-align: left;
+                font-size: 0.6875rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: var(--text-secondary);
+                padding: 0.625rem 1rem;
+                border-bottom: 1px solid var(--border);
+                font-weight: 600;
+            }
+            .log-table th.right,
+            .log-table td.right {
+                text-align: right;
+            }
+            .log-table td {
+                padding: 0.5rem 1rem;
+                border-bottom: 1px solid var(--border-light);
+                font-size: 0.8125rem;
+                font-variant-numeric: tabular-nums;
+            }
+            .log-table tr:last-child td {
+                border-bottom: none;
+            }
+            .log-table tr:hover td {
+                background: var(--bg-sub);
+            }
+            .badge {
+                display: inline-block;
+                padding: 0.125rem 0.5rem;
+                border-radius: 4px;
+                font-size: 0.6875rem;
+                font-weight: 600;
+            }
+            .badge-buy {
+                background: var(--green-bg);
+                color: var(--green);
+            }
+            .badge-sell {
+                background: var(--red-bg);
+                color: var(--red);
+            }
+            .empty-state {
+                color: var(--text-secondary);
+                font-size: 0.8rem;
+                padding: 1rem;
+                text-align: center;
+            }
+
+            /* Resolution */
+            .resolution-controls {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0 1rem 1rem;
+                padding-top: 10px;
+            }
+            .resolution-select {
+                flex: 1;
+                padding: 0.5rem 0.75rem;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                background: var(--bg);
+                color: var(--text);
+                font-size: 0.85rem;
+            }
+            .btn-resolve {
+                padding: 0.5rem 1rem;
+                border: 1px solid var(--accent);
+                border-radius: 6px;
+                background: var(--accent);
+                color: #fff;
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .btn-resolve:hover {
+                opacity: 0.85;
+            }
+            .btn-resolve:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+            .btn-clear-resolution {
+                padding: 0.5rem 1rem;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                background: var(--bg);
+                color: var(--text);
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .btn-clear-resolution:hover {
+                background: var(--border);
+            }
+            .resolution-results {
+                display: none;
+                padding: 0 1rem 1rem;
+            }
+            .resolution-results.active {
+                display: block;
+            }
+            .resolution-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.85rem;
+                margin-top: 0.5rem;
+            }
+            .resolution-table th {
+                text-align: left;
+                padding: 0.4rem 0.6rem;
+                border-bottom: 1px solid var(--border);
+                color: var(--text-secondary);
+                font-weight: 600;
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+            }
+            .resolution-table th.right,
+            .resolution-table td.right {
+                text-align: right;
+            }
+            .resolution-table td {
+                padding: 0.4rem 0.6rem;
+                border-bottom: 1px solid var(--border);
+            }
+            .resolution-table tr:last-child td {
+                border-bottom: none;
+            }
+            .resolution-table tr:hover td {
+                background: var(--hover-bg);
+            }
+            .winner-badge {
+                display: inline-block;
+                padding: 0.1rem 0.4rem;
+                border-radius: 4px;
+                font-size: 0.7rem;
+                font-weight: 700;
+                background: var(--green-bg);
+                color: var(--green);
+                margin-left: 0.4rem;
+            }
+
+            /* Actions row */
+            .actions-row {
+                display: flex;
+                justify-content: flex-end;
+                gap: 0.5rem;
+                padding: 0 1rem 1rem;
+            }
+            .btn-reset {
+                padding: 0.5rem 1rem;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                background: var(--bg);
+                color: var(--text);
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .btn-reset:hover {
+                background: var(--red-bg);
+                color: var(--red);
+                border-color: var(--red);
+            }
+
+            /* Toast */
+            .toast {
+                position: fixed;
+                top: 1rem;
+                right: 1rem;
+                background: var(--red);
+                color: #fff;
+                padding: 0.625rem 1rem;
+                border-radius: 6px;
+                font-size: 0.8125rem;
+                font-weight: 600;
+                display: none;
+                z-index: 100;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            }
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <div class="header-left">
+                <h1>LMSR Prediction Market</h1>
+                <p>Logarithmic Market Scoring Rule</p>
+            </div>
+            <div class="header-right">
+                <span class="fee-badge" id="fee-badge">2.5% Fee</span>
+            </div>
+        </div>
+
+        <div class="container">
+            <!-- CONFIG SECTION -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Pool Configuration</span>
+                </div>
+                <div class="stats-grid" id="stats-grid">
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Controls market depth and price sensitivity. Higher b = less price impact per trade."
+                    >
+                        <div class="label">Liquidity (b)</div>
+                        <div class="value" id="stat-b">100</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Maximum possible loss the pool could face before fees. Equals b·ln(n) where n = number of outcomes."
+                    >
+                        <div class="label">Max Loss</div>
+                        <div class="value" id="stat-max-loss">—</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Total fees collected from all trades. Earned as revenue by the pool operator."
+                    >
+                        <div class="label">Cumulative Fees</div>
+                        <div class="value green" id="stat-fees">—</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Max Loss minus Cumulative Fees. Shows remaining risk after fee income."
+                    >
+                        <div class="label">Net Max Loss</div>
+                        <div class="value" id="stat-net-loss">—</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Current LMSR cost function C(q) = b·ln(Σe^(qᵢ/b)). The pool's total liability — user deposits not yet withdrawn."
+                    >
+                        <div class="label">Pool Cost</div>
+                        <div class="value" id="stat-pool-cost">—</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Cumulative dollar value of all trades (buys + sells). Only increases over time."
+                    >
+                        <div class="label">Trade Volume</div>
+                        <div class="value" id="stat-volume">$0.00</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Total number of trades executed (buys + sells)."
+                    >
+                        <div class="label">Trades</div>
+                        <div class="value" id="stat-trades">0</div>
+                    </div>
+                </div>
+                <div class="prob-bar-wrap" style="padding-top: 0.75rem">
+                    <div class="prob-bar" id="prob-bar"></div>
+                </div>
+                <div class="config-row">
+                    <label>Adjust Liquidity</label>
+                    <input
+                        type="range"
+                        id="liq-slider"
+                        min="10"
+                        max="500"
+                        value="100"
+                        step="1"
+                    />
+                    <span class="val" id="liq-val">100</span>
+                    <button class="btn-sm" onclick="setLiquidity()">
+                        Apply
+                    </button>
+                </div>
+                <div class="config-row">
+                    <label>Trading Fee</label>
+                    <input
+                        type="range"
+                        id="fee-slider"
+                        min="0"
+                        max="10"
+                        value="2.5"
+                        step="0.1"
+                    />
+                    <span class="val" id="fee-val">2.5%</span>
+                    <button class="btn-sm" onclick="setFeeRate()">Apply</button>
+                </div>
+            </div>
+
+            <!-- TRADE SECTION -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Trade</span>
+                </div>
+                <table class="outcome-table">
+                    <thead>
+                        <tr>
+                            <th>Outcome</th>
+                            <th>Price</th>
+                            <th class="right">Shares</th>
+                            <th class="right">Amount</th>
+                            <th class="right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trade-body"></tbody>
+                </table>
+            </div>
+
+            <!-- PORTFOLIO SECTION -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Portfolio</span>
+                </div>
+                <div class="stats-grid" id="portfolio-stats">
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Total amount spent on all open positions (sum of buy costs minus sell refunds)."
+                    >
+                        <div class="label">Total Cost</div>
+                        <div class="value" id="ps-total-cost">—</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Current value of all positions if sold at market prices (sum of refund_for_sell for each position)."
+                    >
+                        <div class="label">Net Position Value</div>
+                        <div class="value" id="ps-net-value">—</div>
+                    </div>
+                    <div
+                        class="stat-cell"
+                        data-tooltip="Net Position Value minus Total Cost. Unrealized profit or loss across all positions."
+                    >
+                        <div class="label">Net P&L</div>
+                        <div class="value" id="ps-net-pnl">—</div>
+                    </div>
+                </div>
+                <table class="portfolio-table">
+                    <thead>
+                        <tr>
+                            <th>Position</th>
+                            <th class="right">Avg Entry</th>
+                            <th class="right">Current Price</th>
+                            <th class="right">Shares</th>
+                            <th class="right">Total Cost</th>
+                            <th class="right">Value</th>
+                            <th class="right">P&L</th>
+                            <th class="right">Max Win</th>
+                            <th class="right">Max Loss</th>
+                        </tr>
+                    </thead>
+                    <tbody id="portfolio-body"></tbody>
+                </table>
+            </div>
+
+            <!-- RESOLUTION -->
+            <div class="section" id="resolution-section">
+                <div class="section-header">
+                    <span class="section-title">Resolution</span>
+                </div>
+                <div class="resolution-controls">
+                    <select id="winner-select" class="resolution-select">
+                        <option value="">Select winner...</option>
+                    </select>
+                    <button
+                        class="btn-resolve"
+                        id="btn-resolve"
+                        onclick="resolveMarket()"
+                    >
+                        Resolve
+                    </button>
+                    <button
+                        class="btn-clear-resolution"
+                        id="btn-clear-resolution"
+                        onclick="clearResolution()"
+                        style="display: none"
+                    >
+                        Clear
+                    </button>
+                </div>
+                <div class="resolution-results" id="resolution-results">
+                    <div class="stats-grid" id="resolution-stats">
+                        <div
+                            class="stat-cell"
+                            data-tooltip="Total payout if market resolves to selected winner. Winner shares pay $1 each, losers pay $0."
+                        >
+                            <div class="label">Total Payout</div>
+                            <div class="value" id="rs-payout">—</div>
+                        </div>
+                        <div
+                            class="stat-cell"
+                            data-tooltip="Total amount spent on all open positions."
+                        >
+                            <div class="label">Total Cost</div>
+                            <div class="value" id="rs-cost">—</div>
+                        </div>
+                        <div
+                            class="stat-cell"
+                            data-tooltip="Realized profit or loss after resolution. Total Payout minus Total Cost."
+                        >
+                            <div class="label">Realized P&L</div>
+                            <div class="value" id="rs-pnl">—</div>
+                        </div>
+                    </div>
+                    <table class="resolution-table">
+                        <thead>
+                            <tr>
+                                <th>Position</th>
+                                <th class="right">Shares</th>
+                                <th class="right">Cost</th>
+                                <th class="right">Payout</th>
+                                <th class="right">Final P&L</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resolution-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TRADE HISTORY -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Trade History</span>
+                </div>
+                <div id="log-area">
+                    <div class="empty-state">No trades yet</div>
+                </div>
+            </div>
+
+            <div class="actions-row">
+                <button class="btn-reset" onclick="resetPool()">
+                    Reset Pool
+                </button>
+            </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+
+        <script>
+            const API = "/api";
+            const COLORS = [
+                "#0052FF",
+                "#EF4444",
+                "#10B981",
+                "#F59E0B",
+                "#8B5CF6",
+            ];
+
+            // --- State ---
+            let poolData = null;
+            let feeRate = 0.025;
+            let resolvedWinner = null;
+
+            // --- Helpers ---
+            function $(id) {
+                return document.getElementById(id);
+            }
+            function pct(v) {
+                return (v * 100).toFixed(1) + "%";
+            }
+            function usd(v) {
+                return "$" + Math.abs(v).toFixed(4);
+            }
+            function usdSigned(v) {
+                const sign = v >= 0 ? "+" : "-";
+                return sign + usd(v);
+            }
+
+            function showToast(msg) {
+                const el = $("toast");
+                el.textContent = msg;
+                el.style.display = "block";
+                setTimeout(() => (el.style.display = "none"), 3000);
+            }
+
+            async function api(path, body) {
+                const opts = body
+                    ? {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(body),
+                      }
+                    : {};
+                const res = await fetch(API + path, opts);
+                const text = await res.text();
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch {
+                    if (!res.ok) {
+                        showToast(text || "Request failed");
+                        return null;
+                    }
+                    showToast("Unexpected response");
+                    return null;
+                }
+                if (!res.ok) {
+                    showToast(data.error || "Request failed");
+                    return null;
+                }
+                return data;
+            }
+
+            // --- Render Config Section (no DOM destruction) ---
+            function renderConfig() {
+                if (!poolData) return;
+                const info = poolData.pool;
+                const pool = info.pool;
+
+                $("stat-b").textContent = pool.liquidity.toFixed(0);
+                $("stat-max-loss").textContent = usd(info.max_loss);
+                $("stat-fees").textContent = usd(info.cumulative_fees);
+                const netLoss = info.net_max_loss;
+                $("stat-net-loss").textContent = usd(netLoss);
+                $("stat-net-loss").className =
+                    "value " + (netLoss <= 0 ? "green" : "red");
+                $("stat-pool-cost").textContent = usd(info.total_cost);
+
+                // Liquidity slider (only update if not focused)
+                const slider = $("liq-slider");
+                if (document.activeElement !== slider) {
+                    slider.value = pool.liquidity;
+                    $("liq-val").textContent = pool.liquidity.toFixed(0);
+                }
+
+                // Fee slider (only update if not focused)
+                const feeSlider = $("fee-slider");
+                if (document.activeElement !== feeSlider) {
+                    feeSlider.value = (feeRate * 100).toFixed(1);
+                    $("fee-val").textContent = (feeRate * 100).toFixed(1) + "%";
+                }
+                $("fee-badge").textContent =
+                    (feeRate * 100).toFixed(1) + "% Fee";
+
+                // Probability bar
+                const bar = $("prob-bar");
+                // Only rebuild segments if count changed
+                if (bar.children.length !== pool.outcomes.length) {
+                    bar.innerHTML = "";
+                    pool.outcomes.forEach((o, i) => {
+                        const seg = document.createElement("div");
+                        seg.className = "segment";
+                        seg.style.background = COLORS[i % COLORS.length];
+                        seg.dataset.index = i;
+                        bar.appendChild(seg);
+                    });
+                }
+                pool.outcomes.forEach((o, i) => {
+                    const seg = bar.children[i];
+                    seg.style.width = Math.max(info.prices[i] * 100, 8) + "%";
+                    seg.textContent = pct(info.prices[i]);
+                });
+            }
+
+            // --- Render Trade Section (preserve input focus) ---
+            function renderTrade() {
+                if (!poolData) return;
+                const info = poolData.pool;
+                const pool = info.pool;
+                const tbody = $("trade-body");
+                const activeEl = document.activeElement;
+                const activeId = activeEl ? activeEl.id : null;
+                const activeSel = activeEl
+                    ? [activeEl.selectionStart, activeEl.selectionEnd]
+                    : null;
+
+                // Only rebuild rows if count changed
+                if (tbody.children.length !== pool.outcomes.length) {
+                    tbody.innerHTML = "";
+                    pool.outcomes.forEach((o, i) => {
+                        const tr = document.createElement("tr");
+                        tr.dataset.index = i;
+                        tr.innerHTML = `
+                    <td><span class="outcome-dot" style="background:${COLORS[i % COLORS.length]}"></span>${o.name}</td>
+                    <td class="price-val" data-field="price"></td>
+                    <td class="right shares-val" data-field="shares"></td>
+                    <td class="right"><input class="trade-input" type="number" min="0.01" step="0.01" value="10" id="amt-${i}" data-idx="${i}"></td>
+                    <td class="right" style="white-space:nowrap;">
+                        <button class="btn-trade buy" data-action="buy" data-idx="${i}" data-name="${o.name}">Buy</button>
+                        <button class="btn-trade sell" data-action="sell" data-idx="${i}" data-name="${o.name}">Sell</button>
+                        <div class="estimate-line" id="est-${i}"></div>
+                    </td>
+                `;
+                        tbody.appendChild(tr);
+                    });
+                    // Attach event listeners once
+                    tbody.querySelectorAll(".trade-input").forEach((input) => {
+                        input.addEventListener("input", () => {
+                            const idx = input.dataset.idx;
+                            const name = pool.outcomes[idx].name;
+                            previewTrade(
+                                name,
+                                parseInt(idx),
+                                parseFloat(input.value) || 0,
+                                "buy",
+                            );
+                        });
+                    });
+                    tbody.querySelectorAll(".btn-trade").forEach((btn) => {
+                        btn.addEventListener("click", () => {
+                            const action = btn.dataset.action;
+                            const idx = parseInt(btn.dataset.idx);
+                            const name = btn.dataset.name;
+                            if (action === "buy") doBuy(name, idx);
+                            else doSell(name, idx);
+                        });
+                        btn.addEventListener("mouseenter", () => {
+                            const idx = parseInt(btn.dataset.idx);
+                            const name = btn.dataset.name;
+                            const action = btn.dataset.action;
+                            const input = $("amt-" + idx);
+                            previewTrade(
+                                name,
+                                idx,
+                                parseFloat(input.value) || 0,
+                                action,
+                            );
+                        });
+                        btn.addEventListener("mouseleave", () => {
+                            const idx = parseInt(btn.dataset.idx);
+                            const name = btn.dataset.name;
+                            const input = $("amt-" + idx);
+                            previewTrade(
+                                name,
+                                idx,
+                                parseFloat(input.value) || 0,
+                                "buy",
+                            );
+                        });
+                    });
+                }
+
+                // Update text values in existing rows
+                pool.outcomes.forEach((o, i) => {
+                    const tr = tbody.children[i];
+                    tr.querySelector('[data-field="price"]').textContent = pct(
+                        info.prices[i],
+                    );
+                    tr.querySelector('[data-field="shares"]').textContent =
+                        o.shares.toFixed(2);
+                    // Update outcome name dot + name
+                    const nameTd = tr.children[0];
+                    nameTd.innerHTML = `<span class="outcome-dot" style="background:${COLORS[i % COLORS.length]}"></span>${o.name}`;
+                });
+
+                // Restore focus
+                if (activeId) {
+                    const el = $(activeId);
+                    if (el) {
+                        el.focus();
+                        if (activeSel && el.setSelectionRange) {
+                            try {
+                                el.setSelectionRange(
+                                    activeSel[0],
+                                    activeSel[1],
+                                );
+                            } catch (e) {}
+                        }
+                    }
+                }
+            }
+
+            // --- Render Portfolio ---
+            function renderPortfolio() {
+                if (!poolData) return;
+                const info = poolData.pool;
+                const pool = info.pool;
+                const tbody = $("portfolio-body");
+
+                // Build positions from trade logs
+                const pos = {};
+                pool.outcomes.forEach((o) => {
+                    pos[o.name] = { totalCost: 0, totalShares: 0 };
+                });
+                (poolData.trade_logs || []).forEach((log) => {
+                    const p = pos[log.outcome];
+                    if (!p) return;
+                    if (log.action === "BUY") {
+                        p.totalCost += log.cost;
+                        p.totalShares += log.amount;
+                    } else {
+                        p.totalCost -= log.cost;
+                        p.totalShares -= log.amount;
+                    }
+                });
+
+                // Compute portfolio summary: total cost, net position value
+                let totalCost = 0;
+                let netPositionValue = 0;
+                pool.outcomes.forEach((o, i) => {
+                    const p = pos[o.name] || { totalCost: 0, totalShares: 0 };
+                    totalCost += p.totalCost;
+                    netPositionValue += p.totalShares * info.prices[i];
+                });
+                const netPnl = netPositionValue - totalCost;
+
+                $("ps-total-cost").textContent = usd(totalCost);
+                $("ps-total-cost").className = "value";
+                $("ps-net-value").textContent = usd(netPositionValue);
+                $("ps-net-value").className = "value";
+                $("ps-net-pnl").textContent = usdSigned(netPnl);
+                $("ps-net-pnl").className =
+                    "value " + (netPnl >= 0 ? "green" : "red");
+
+                // Rebuild table
+                tbody.innerHTML = "";
+                let hasPosition = false;
+                pool.outcomes.forEach((o, i) => {
+                    const p = pos[o.name] || { totalCost: 0, totalShares: 0 };
+                    const shares = p.totalShares;
+                    if (shares <= 0.0001) {
+                        // Show empty row
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                    <td><span class="outcome-dot" style="background:${COLORS[i % COLORS.length]}"></span>${o.name}</td>
+                    <td class="right" style="color:var(--text-secondary)">—</td>
+                    <td class="right">${pct(info.prices[i])}</td>
+                    <td class="right" style="color:var(--text-secondary)">0</td>
+                    <td class="right" style="color:var(--text-secondary)">—</td>
+                    <td class="right" style="color:var(--text-secondary)">—</td>
+                    <td class="right" style="color:var(--text-secondary)">—</td>
+                    <td class="right" style="color:var(--text-secondary)">—</td>
+                    <td class="right" style="color:var(--text-secondary)">—</td>
+                `;
+                        tbody.appendChild(tr);
+                        return;
+                    }
+                    hasPosition = true;
+                    const avgEntry = p.totalCost / shares;
+                    const currentPrice = info.prices[i];
+                    const value = shares * currentPrice;
+                    const pnl = value - p.totalCost;
+                    // Max win: if this outcome wins, you get $1 per share, so maxWin = shares - totalCost
+                    const maxWin = shares - p.totalCost;
+                    // Max loss: if this outcome loses, you get $0, so maxLoss = -totalCost
+                    const maxLoss = -p.totalCost;
+
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                <td><span class="outcome-dot" style="background:${COLORS[i % COLORS.length]}"></span>${o.name}</td>
+                <td class="right">${usd(avgEntry)}</td>
+                <td class="right">${pct(currentPrice)}</td>
+                <td class="right">${shares.toFixed(2)}</td>
+                <td class="right">${usd(p.totalCost)}</td>
+                <td class="right">${usd(value)}</td>
+                <td class="right ${pnl >= 0 ? "val-green" : "val-red"}">${usdSigned(pnl)}</td>
+                <td class="right val-green">${usdSigned(maxWin)}</td>
+                <td class="right val-red">${usdSigned(maxLoss)}</td>
+            `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            function renderResolution() {
+                if (!poolData) return;
+                const info = poolData.pool;
+                const pool = info.pool;
+                const select = $("winner-select");
+
+                // Populate select options
+                const prev = select.value;
+                select.innerHTML = '<option value="">Select winner...</option>';
+                pool.outcomes.forEach((o) => {
+                    const opt = document.createElement("option");
+                    opt.value = o.name;
+                    opt.textContent = o.name;
+                    select.appendChild(opt);
+                });
+                if (prev && pool.outcomes.some((o) => o.name === prev)) {
+                    select.value = prev;
+                }
+
+                // If resolved, render results
+                if (resolvedWinner) {
+                    select.value = resolvedWinner;
+                    renderResolutionResults(resolvedWinner);
+                } else {
+                    $("resolution-results").classList.remove("active");
+                    $("btn-clear-resolution").style.display = "none";
+                }
+            }
+
+            function buildPositions() {
+                if (!poolData) return {};
+                const info = poolData.pool;
+                const pool = info.pool;
+                const pos = {};
+                pool.outcomes.forEach((o) => {
+                    pos[o.name] = { totalCost: 0, totalShares: 0 };
+                });
+                (poolData.trade_logs || []).forEach((log) => {
+                    const p = pos[log.outcome];
+                    if (!p) return;
+                    if (log.action === "BUY") {
+                        p.totalCost += log.cost;
+                        p.totalShares += log.amount;
+                    } else {
+                        p.totalCost -= log.cost;
+                        p.totalShares -= log.amount;
+                    }
+                });
+                return pos;
+            }
+
+            function resolveMarket() {
+                const winner = $("winner-select").value;
+                if (!winner) return showToast("Select a winner first");
+                resolvedWinner = winner;
+                renderResolutionResults(winner);
+            }
+
+            function renderResolutionResults(winner) {
+                const info = poolData.pool;
+                const pool = info.pool;
+                const pos = buildPositions();
+                const tbody = $("resolution-body");
+                tbody.innerHTML = "";
+
+                let totalPayout = 0;
+                let totalCost = 0;
+
+                pool.outcomes.forEach((o, i) => {
+                    const p = pos[o.name] || { totalCost: 0, totalShares: 0 };
+                    const shares = p.totalShares;
+                    const cost = p.totalCost;
+                    const payout = o.name === winner ? shares * 1.0 : 0;
+                    const pnl = payout - cost;
+                    totalPayout += payout;
+                    totalCost += cost;
+
+                    const isWinner = o.name === winner;
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td><span class="outcome-dot" style="background:${COLORS[i % COLORS.length]}"></span>${o.name}${isWinner ? '<span class="winner-badge">WINNER</span>' : ""}</td>
+                        <td class="right">${shares > 0.0001 ? shares.toFixed(2) : "0"}</td>
+                        <td class="right">${cost !== 0 ? usd(cost) : "—"}</td>
+                        <td class="right">${payout > 0 ? usd(payout) : shares > 0.0001 ? usd(0) : "—"}</td>
+                        <td class="right ${pnl >= 0 ? "val-green" : "val-red"}">${shares > 0.0001 ? usdSigned(pnl) : "—"}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                const realizedPnl = totalPayout - totalCost;
+                $("rs-payout").textContent = usd(totalPayout);
+                $("rs-payout").className = "value";
+                $("rs-cost").textContent = usd(totalCost);
+                $("rs-cost").className = "value";
+                $("rs-pnl").textContent = usdSigned(realizedPnl);
+                $("rs-pnl").className =
+                    "value " + (realizedPnl >= 0 ? "green" : "red");
+
+                $("resolution-results").classList.add("active");
+                $("btn-clear-resolution").style.display = "inline-block";
+            }
+
+            function clearResolution() {
+                resolvedWinner = null;
+                $("winner-select").value = "";
+                $("resolution-results").classList.remove("active");
+                $("btn-clear-resolution").style.display = "none";
+            }
+
+            // --- Render Trade Log ---
+            function renderLogs(logs) {
+                const area = $("log-area");
+                $("stat-trades").textContent = logs.length;
+                const volume = logs.reduce((sum, l) => sum + l.cost, 0);
+                $("stat-volume").textContent = usd(volume);
+
+                if (logs.length === 0) {
+                    area.innerHTML =
+                        '<div class="empty-state">No trades yet</div>';
+                    return;
+                }
+                let html = `<table class="log-table">
+            <thead><tr>
+                <th>Action</th><th>Outcome</th><th class="right">Amount</th>
+                <th class="right">${logs[0].fee !== undefined ? "Cost/Refund" : "Cost"}</th>
+                <th class="right">Fee</th>
+            </tr></thead><tbody>`;
+                [...logs].reverse().forEach((log) => {
+                    const isBuy = log.action === "BUY";
+                    html += `<tr>
+                <td><span class="badge ${isBuy ? "badge-buy" : "badge-sell"}">${log.action}</span></td>
+                <td>${log.outcome}</td>
+                <td class="right">${log.amount.toFixed(2)}</td>
+                <td class="right">${usd(log.cost)}</td>
+                <td class="right">${usd(log.fee || 0)}</td>
+            </tr>`;
+                });
+                html += "</tbody></table>";
+                area.innerHTML = html;
+            }
+
+            // --- API Actions ---
+            async function fetchPool() {
+                const data = await api("/pool");
+                if (data) {
+                    poolData = data;
+                    feeRate = data.fee_rate || 0.015;
+                    renderConfig();
+                    renderTrade();
+                    renderPortfolio();
+                    renderResolution();
+                    renderLogs(data.trade_logs || []);
+                }
+            }
+
+            async function doBuy(outcome, idx) {
+                const input = $("amt-" + idx);
+                const amount = parseFloat(input.value);
+                if (!amount || amount <= 0)
+                    return showToast("Enter a positive amount");
+                const data = await api("/buy", { outcome, amount });
+                if (data) fetchPool();
+            }
+
+            async function doSell(outcome, idx) {
+                const input = $("amt-" + idx);
+                const amount = parseFloat(input.value);
+                if (!amount || amount <= 0)
+                    return showToast("Enter a positive amount");
+                const data = await api("/sell", { outcome, amount });
+                if (data) fetchPool();
+            }
+
+            let previewTimer = null;
+            function previewTrade(outcome, idx, amount, action = "buy") {
+                clearTimeout(previewTimer);
+                previewTimer = setTimeout(async () => {
+                    const el = $("est-" + idx);
+                    if (!amount || amount <= 0) {
+                        el.textContent = "";
+                        return;
+                    }
+                    const data = await api(`/preview/${action}`, {
+                        outcome,
+                        amount,
+                    });
+                    if (data) {
+                        const impact = data.price_impact * 100;
+                        const label = action === "buy" ? "Cost" : "Refund";
+                        const value =
+                            action === "buy" ? data.cost : data.refund;
+                        el.textContent = `${label}: ${usd(value)} (fee: ${usd(data.fee)}) | Impact: ${impact >= 0 ? "+" : ""}${impact.toFixed(2)}%`;
+                    }
+                }, 200);
+            }
+
+            async function setLiquidity() {
+                const liquidity = parseFloat($("liq-slider").value);
+                const data = await api("/liquidity", { liquidity });
+                if (data) fetchPool();
+            }
+
+            async function setFeeRate() {
+                const fee_rate = parseFloat($("fee-slider").value) / 100;
+                const data = await api("/fee", { fee_rate });
+                if (data) fetchPool();
+            }
+
+            async function resetPool() {
+                const data = await api("/reset");
+                if (data) {
+                    resolvedWinner = null;
+                    fetchPool();
+                }
+            }
+
+            // --- Init ---
+            $("liq-slider").addEventListener("input", (e) => {
+                $("liq-val").textContent = e.target.value;
+            });
+            $("fee-slider").addEventListener("input", (e) => {
+                $("fee-val").textContent =
+                    parseFloat(e.target.value).toFixed(1) + "%";
+            });
+
+            fetchPool();
+            // Poll every 5s, but only update stats/prob-bar — trade section preserved
+            setInterval(fetchPool, 5000);
+        </script>
+    </body>
+</html>
